@@ -18,7 +18,7 @@ export default class OKRPlugin extends Plugin {
 
 	async onload(): Promise<void> {
 		await this.loadSettings();
-		this.i18n = createI18n(detectLocale(this.app));
+		this.i18n = createI18n(detectLocale());
 		this.manager = new OKRManager(this.app, this.settings, this.i18n);
 
 		// 注册缓存失效事件（通过 registerEvent 确保插件禁用时自动清理）

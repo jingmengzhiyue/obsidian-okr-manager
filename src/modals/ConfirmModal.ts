@@ -18,7 +18,7 @@ export class ConfirmModal extends Modal {
 		private options: ConfirmModalOptions,
 	) {
 		super(app);
-		this.i18n = createI18n(detectLocale(app));
+		this.i18n = createI18n(detectLocale());
 	}
 
 	onOpen(): void {

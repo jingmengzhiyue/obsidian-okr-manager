@@ -31,6 +31,15 @@ import {
 
 export const DASHBOARD_VIEW_TYPE = "okr-dashboard";
 
+interface DashboardData {
+	period: string;
+	periods: string[];
+	periodInfos: OKRPeriodInfo[];
+	info: OKRPeriodInfo | null;
+	objectives: Objective[];
+	error: string | null;
+}
+
 export class DashboardView extends ItemView {
 	private currentPeriod: string;
 	private objectives: Objective[] = [];
@@ -39,6 +48,11 @@ export class DashboardView extends ItemView {
 	private krsMap: Map<string, KeyResult[]> = new Map();
 	private renderDebounceTimer: number | null = null;
 	private collapsedObjs = new Set<string>();
+	private renderGeneration = 0;
+	private renderedPeriod = "";
+	private previousProgress = new Map<string, number>();
+	private renderedProgress = new Map<string, number>();
+	private progressUpdates: (() => void)[] = [];
 	private draggingKR: {
 		objectiveId: string;
 		krId: string;
@@ -67,6 +81,7 @@ export class DashboardView extends ItemView {
 	}
 
 	async onClose(): Promise<void> {
+		this.renderGeneration += 1;
 		if (this.renderDebounceTimer !== null) {
 			window.clearTimeout(this.renderDebounceTimer);
 			this.renderDebounceTimer = null;
@@ -89,63 +104,167 @@ export class DashboardView extends ItemView {
 			return;
 		}
 
+		// Load everything before touching the page. The old content stays visible
+		// meanwhile, and only the newest of several overlapping refreshes draws.
+		const generation = ++this.renderGeneration;
+		const requestedPeriod = this.currentPeriod;
+		const data = await this.loadData();
+		// A period chosen during loading has its own refresh scheduled already.
+		if (
+			generation !== this.renderGeneration ||
+			requestedPeriod !== this.currentPeriod
+		) {
+			return;
+		}
+
+		const samePeriod = data.period === this.renderedPeriod;
+		const scrollTop = samePeriod
+			? (container.querySelector<HTMLElement>(".okr-list")?.scrollTop ?? 0)
+			: 0;
+		const restoreFocus = this.captureFocus(container);
+
+		this.currentPeriod = data.period;
+		this.renderedPeriod = data.period;
+		this.currentPeriodInfo = data.info;
+		this.objectives = data.objectives;
+		this.krsMap = new Map(
+			data.objectives.map((objective) => [objective.id, objective.keyResults]),
+		);
+		this.previousProgress = this.renderedProgress;
+		this.renderedProgress = new Map();
+		this.progressUpdates = [];
+
 		container.empty();
 		container.addClass("okr-dashboard");
-
-		try {
-			const periodInfos = await this.manager.getPeriodInfos({
-				includeArchived: this.showArchived,
-			});
-			const periods = periodInfos.map((info) => info.period);
-			if (periods.length === 0) {
-				this.currentPeriod = "";
-			} else if (
-				!this.currentPeriod ||
-				!periods.includes(this.currentPeriod)
-			) {
-				this.currentPeriod = periods[periods.length - 1] ?? "";
-			}
-
-			await this.refreshData();
-			this.renderToolbar(container, periodInfos);
+		this.renderToolbar(container, data.periods, data.periodInfos);
+		if (data.error !== null) {
+			this.renderErrorState(container, data.error);
+		} else {
 			this.renderSummaryBar(container);
 			if (this.isCurrentPeriodWritable()) {
 				this.renderOverdueReminder(container);
 			}
 			this.renderList(container);
 			this.renderFooter(container);
+		}
+
+		const list = container.querySelector<HTMLElement>(".okr-list");
+		if (list) {
+			list.scrollTop = scrollTop;
+		}
+		restoreFocus();
+		this.playProgressUpdates(container);
+	}
+
+	private async loadData(): Promise<DashboardData> {
+		const data: DashboardData = {
+			period: this.currentPeriod,
+			periods: [],
+			periodInfos: [],
+			info: null,
+			objectives: [],
+			error: null,
+		};
+		try {
+			// Load periods one by one so damaged metadata only affects its own
+			// period. That period stays selectable and shows its error when opened.
+			const loaded = await Promise.all(
+				(await this.manager.getAllPeriods()).map(async (period) => ({
+					period,
+					info: await this.manager.getPeriodInfo(period).catch(() => null),
+				})),
+			);
+			const visible = loaded.filter(
+				({ info }) => this.showArchived || info?.status !== "archived",
+			);
+			data.periods = visible.map(({ period }) => period);
+			data.periodInfos = visible.flatMap(({ info }) => (info ? [info] : []));
+			if (!data.periods.includes(data.period)) {
+				data.period = data.periods[data.periods.length - 1] ?? "";
+			}
+			if (data.period) {
+				const [objectives, info] = await Promise.all([
+					this.manager.getObjectiveSummaries(data.period),
+					this.manager.getPeriodInfo(data.period),
+				]);
+				data.objectives = objectives;
+				data.info = info;
+			}
 		} catch (error) {
-			new Notice(
+			data.error =
 				error instanceof Error
 					? this.t("dashboard.loadFailedWithReason", {
 							message: error.message,
 						})
-					: this.t("dashboard.loadFailed"),
+					: this.t("dashboard.errorState");
+		}
+		return data;
+	}
+
+	/**
+	 * Remember which control has focus, because a refresh replaces every element.
+	 *
+	 * Returns:
+	 *     A function that focuses the matching control in the new content, if any.
+	 */
+	private captureFocus(container: HTMLElement): () => void {
+		const focused = container.ownerDocument.activeElement;
+		if (!focused || !container.contains(focused)) {
+			return () => {};
+		}
+		// Rows and cards are identified by ID, so focus follows a reordered KR.
+		const attribute = ["data-kr-id", "data-obj-id"].find((name) =>
+			focused.closest(`[${name}]`),
+		);
+		const id = attribute
+			? focused.closest(`[${attribute}]`)?.getAttribute(attribute)
+			: null;
+		const findControls = (): HTMLElement[] => {
+			const scope = attribute
+				? Array.from(
+						container.querySelectorAll<HTMLElement>(`[${attribute}]`),
+					).find((element) => element.getAttribute(attribute) === id)
+				: container;
+			return Array.from(
+				scope?.querySelectorAll<HTMLElement>("button, select, input") ?? [],
 			);
-			this.renderErrorState(container);
+		};
+		const index = findControls().findIndex((control) => control === focused);
+		return () => findControls()[index]?.focus({ preventScroll: true });
+	}
+
+	/**
+	 * Draw with the previously shown progress, then move to the current value.
+	 * CSS transitions only run when an element changes after its first layout.
+	 */
+	private animateProgress(
+		key: string,
+		progress: number,
+		draw: (value: number) => void,
+	): void {
+		const previous = this.previousProgress.get(key) ?? progress;
+		this.renderedProgress.set(key, progress);
+		draw(previous);
+		if (previous !== progress) {
+			this.progressUpdates.push(() => draw(progress));
 		}
 	}
 
-	private async refreshData(): Promise<void> {
-		if (!this.currentPeriod) {
-			this.objectives = [];
-			this.currentPeriodInfo = null;
-			this.krsMap.clear();
+	private playProgressUpdates(container: HTMLElement): void {
+		if (this.progressUpdates.length === 0) {
 			return;
 		}
-
-		[this.objectives, this.currentPeriodInfo] = await Promise.all([
-			this.manager.getObjectiveSummaries(this.currentPeriod),
-			this.manager.getPeriodInfo(this.currentPeriod),
-		]);
-		this.krsMap.clear();
-		for (const objective of this.objectives) {
-			this.krsMap.set(objective.id, objective.keyResults);
-		}
+		// Reading a layout property makes the browser apply the old values first.
+		void container.offsetWidth;
+		this.progressUpdates.forEach((update) => update());
+		this.progressUpdates = [];
 	}
 
-	private renderToolbar(container: HTMLElement, periodInfos: OKRPeriodInfo[]): void {
-		const periods = periodInfos.map((info) => info.period);
+	private renderToolbar(
+		container: HTMLElement,
+		periods: string[],
+		periodInfos: OKRPeriodInfo[],
+	): void {
 		const toolbar = container.createDiv("okr-toolbar");
 		const left = toolbar.createDiv("okr-toolbar-left");
 		left.createSpan({ cls: "okr-logo", text: "◎" });
@@ -299,6 +418,9 @@ export class DashboardView extends ItemView {
 		const headerLeft = header.createDiv("okr-obj-header-left");
 
 		const stateKey = this.getObjectiveStateKey(obj);
+		if (!this.previousProgress.has(stateKey)) {
+			card.addClass("is-entering");
+		}
 		const isCollapsed = this.collapsedObjs.has(stateKey);
 		const collapseBtn = headerLeft.createEl("button", {
 			cls: `okr-collapse-btn${isCollapsed ? " okr-collapsed" : ""}`,
@@ -361,6 +483,7 @@ export class DashboardView extends ItemView {
 
 		this.renderProgressBar(
 			card,
+			stateKey,
 			obj.progress,
 			"okr-obj-progress-wrap",
 			"okr-obj-progress-track",
@@ -442,7 +565,7 @@ export class DashboardView extends ItemView {
 			text: `${this.t("health.weightShort")} ${kr.weight} · ${normalizedWeight}%`,
 		});
 		this.renderHealthBadge(right, calculateKeyResultHealth(kr));
-		this.renderProgressRing(right, kr.progress);
+		this.renderProgressRing(right, `${kr.period}::${kr.id}`, kr.progress);
 		right.createSpan({ cls: "okr-kr-pct", text: `${kr.progress}%` });
 
 		if (this.isCurrentPeriodWritable()) {
@@ -496,7 +619,7 @@ export class DashboardView extends ItemView {
 			}
 
 			event.preventDefault();
-			this.clearDragIndicators();
+			this.clearDropIndicators();
 			row.addClass(
 				this.shouldInsertAfter(row, event)
 					? "is-drop-after"
@@ -578,23 +701,22 @@ export class DashboardView extends ItemView {
 		return event.clientY >= rect.top + rect.height / 2;
 	}
 
-	private clearDragIndicators(): void {
+	private clearDropIndicators(): void {
 		this.containerEl
 			.querySelectorAll<HTMLElement>(
-				".okr-kr-row.is-dragging, .okr-kr-row.is-drop-before, .okr-kr-row.is-drop-after",
+				".okr-kr-row.is-drop-before, .okr-kr-row.is-drop-after",
 			)
 			.forEach((element) => {
-				element.removeClass(
-					"is-dragging",
-					"is-drop-before",
-					"is-drop-after",
-				);
+				element.removeClass("is-drop-before", "is-drop-after");
 			});
 	}
 
 	private cleanupDragState(): void {
 		this.draggingKR = null;
-		this.clearDragIndicators();
+		this.clearDropIndicators();
+		this.containerEl
+			.querySelectorAll<HTMLElement>(".okr-kr-row.is-dragging")
+			.forEach((element) => element.removeClass("is-dragging"));
 	}
 
 	private moveKRRowInDom(
@@ -623,6 +745,7 @@ export class DashboardView extends ItemView {
 
 	private renderProgressBar(
 		container: HTMLElement,
+		key: string,
 		progress: number,
 		wrapClass: string | undefined,
 		trackClass: string,
@@ -631,7 +754,9 @@ export class DashboardView extends ItemView {
 		const wrap = wrapClass ? container.createDiv(wrapClass) : container;
 		const track = wrap.createDiv(trackClass);
 		const fill = track.createDiv(fillClass);
-		fill.style.setProperty("--okr-progress", String(progress / 100));
+		this.animateProgress(key, progress, (value) =>
+			fill.style.setProperty("--okr-progress", String(value / 100)),
+		);
 		fill.addClass(
 			progress >= 80
 				? "okr-prog-high"
@@ -643,13 +768,13 @@ export class DashboardView extends ItemView {
 
 	private renderProgressRing(
 		container: HTMLElement,
+		key: string,
 		progress: number,
 		size = 20,
 		stroke = 3,
 	): void {
 		const radius = (size - stroke) / 2;
 		const circumference = 2 * Math.PI * radius;
-		const offset = circumference * (1 - progress / 100);
 		const colorClass =
 			progress >= 80
 				? "okr-prog-high"
@@ -677,7 +802,7 @@ export class DashboardView extends ItemView {
 				"stroke-width": stroke,
 			},
 		});
-		svg.createSvg("circle", {
+		const fill = svg.createSvg("circle", {
 			cls: ["okr-kr-ring-fill", colorClass],
 			attr: {
 				cx: size / 2,
@@ -686,11 +811,16 @@ export class DashboardView extends ItemView {
 				fill: "none",
 				"stroke-width": stroke,
 				"stroke-dasharray": circumference.toFixed(2),
-				"stroke-dashoffset": offset.toFixed(2),
 				"stroke-linecap": "round",
 				transform: `rotate(-90 ${size / 2} ${size / 2})`,
 			},
 		});
+		this.animateProgress(key, progress, (value) =>
+			fill.setAttribute(
+				"stroke-dashoffset",
+				(circumference * (1 - value / 100)).toFixed(2),
+			),
+		);
 	}
 
 	private renderEmptyState(container: HTMLElement): void {
@@ -729,12 +859,13 @@ export class DashboardView extends ItemView {
 		button.addEventListener("click", () => this.openNewObjectiveModal());
 	}
 
-	private renderErrorState(container: HTMLElement): void {
+	private renderErrorState(container: HTMLElement, message: string): void {
 		const empty = container.createDiv("okr-empty-state");
 		empty.createDiv({ cls: "okr-empty-icon", text: "!" });
 		empty.createDiv({
 			cls: "okr-empty-text",
-			text: this.t("dashboard.errorState"),
+			text: message,
+			attr: { role: "alert" },
 		});
 	}
 

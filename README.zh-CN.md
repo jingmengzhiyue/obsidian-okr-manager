@@ -5,10 +5,10 @@
 一个本地优先的 Obsidian OKR 插件，用于在 Markdown 中规划加权 OKR、监控执行健康度、记录进度，并运行结构化周期回顾。
 
 ![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D1.7.2-blueviolet)
-![Version](https://img.shields.io/badge/version-1.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.6.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[English README](./README.md) · [1.6.0 更新说明](./docs/releases/1.6.0.md) · [功能特性](#功能特性) · [快速开始](#快速开始) · [健康度模型](#进度与健康度模型) · [回顾流程](#结构化回顾流程) · [存储模型](#markdown-存储模型)
+[English README](./README.md) · [1.6.1 更新说明](./docs/releases/1.6.1.md) · [功能特性](#功能特性) · [快速开始](#快速开始) · [健康度模型](#进度与健康度模型) · [回顾流程](#结构化回顾流程) · [存储模型](#markdown-存储模型)
 
 </div>
 
@@ -38,7 +38,7 @@ Vault OKR Manager 将完整的 OKR 运行闭环保存在 Obsidian Vault 中：�
 | 生命周期 | 关闭、重新开启、归档、只读保护与选择性结转 |
 | 复用 | 将周期中的 Objective 和 KR 保存为 Markdown 模板，并[应用到空周期](#6-将周期保存为模板并复用) |
 | 界面 | Dashboard、Objective 详情表、KR 拖拽排序、超期提醒与截止日期延期 |
-| 语言 | 英文与简体中文界面 |
+| 语言 | 英文与简体中文界面，跟随 Obsidian 的语言设置 |
 | 隐私 | 纯本地 Markdown 存储，无网络依赖、无遥测 |
 
 ## 系统要求

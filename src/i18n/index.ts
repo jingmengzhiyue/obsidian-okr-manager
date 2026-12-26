@@ -1,3 +1,5 @@
+import { getLanguage, moment, requireApiVersion } from "obsidian";
+
 export type SupportedLocale = "en" | "zh-CN";
 
 export type TranslationValue =
@@ -85,6 +87,7 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"actions.applyTemplate": "Apply template",
 		"actions.manageTemplates": "Period templates",
 		"actions.createFromTemplate": "Create from template",
+		"actions.discard": "Discard",
 		"common.loading": "Loading…",
 		"common.none": "-",
 		"common.okr": "OKR",
@@ -97,7 +100,6 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"dashboard.errorState":
 			"Failed to load the dashboard.\nPlease try again later or check the console logs.",
 		"dashboard.keyResults": "Key results",
-		"dashboard.loadFailed": "Failed to load dashboard",
 		"dashboard.loadFailedWithReason": "Failed to load dashboard: {message}",
 		"dashboard.noPeriods": "No periods yet",
 		"dashboard.objectiveFileMissing":
@@ -185,6 +187,8 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"modals.closePeriod.noRolloverTitle": "Close without rollover?",
 		"modals.closePeriod.noRolloverConfirm":
 			"Unfinished objectives remain. Close this period without rolling any of them over?",
+		"modals.discard.title": "Discard unsaved changes?",
+		"modals.discard.message": "What you entered has not been saved and cannot be recovered.",
 		"modals.saveTemplate.title": "Save period template",
 		"modals.saveTemplate.name": "Template name",
 		"modals.saveTemplate.selection": "Objectives and key results",
@@ -474,6 +478,7 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"actions.applyTemplate": "应用模板",
 		"actions.manageTemplates": "周期模板",
 		"actions.createFromTemplate": "从模板创建",
+		"actions.discard": "放弃",
 		"common.loading": "加载中…",
 		"common.none": "-",
 		"common.okr": "OKR",
@@ -486,7 +491,6 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"dashboard.errorState":
 			"仪表盘加载失败\n请稍后重试或检查控制台日志",
 		"dashboard.keyResults": "关键结果",
-		"dashboard.loadFailed": "加载仪表盘失败",
 		"dashboard.loadFailedWithReason": "加载仪表盘失败：{message}",
 		"dashboard.noPeriods": "暂无周期",
 		"dashboard.objectiveFileMissing":
@@ -563,6 +567,8 @@ const messages: Record<SupportedLocale, Record<string, string>> = {
 		"modals.closePeriod.noRolloverTitle": "不结转直接关闭？",
 		"modals.closePeriod.noRolloverConfirm":
 			"当前仍有未完成目标，确定不结转任何目标并关闭周期吗？",
+		"modals.discard.title": "放弃未保存的内容？",
+		"modals.discard.message": "已填写的内容尚未保存，放弃后无法恢复。",
 		"modals.saveTemplate.title": "保存周期模板",
 		"modals.saveTemplate.name": "模板名称",
 		"modals.saveTemplate.selection": "选择目标与关键结果",
@@ -793,25 +799,12 @@ export function resolveLocale(input?: string | null): SupportedLocale {
 	return "en";
 }
 
-export function detectLocale(app?: unknown): SupportedLocale {
-	const appRecord = (app ?? {}) as {
-		locale?: string;
-		appLocale?: string;
-		vault?: {
-			getConfig?: (key: string) => unknown;
-		};
-	};
-	const candidates = [
-		appRecord.locale,
-		appRecord.appLocale,
-		appRecord.vault?.getConfig?.("locale"),
-	];
-	for (const candidate of candidates) {
-		if (typeof candidate === "string" && candidate.trim().length > 0) {
-			return resolveLocale(candidate);
-		}
-	}
-	return "en";
+export function detectLocale(): SupportedLocale {
+	// getLanguage only exists since Obsidian 1.8.7. Older supported versions set
+	// moment's locale from the app language, so it serves as the fallback.
+	return resolveLocale(
+		requireApiVersion("1.8.7") ? getLanguage() : moment.locale(),
+	);
 }
 
 export function createI18n(locale?: string | null): I18n {

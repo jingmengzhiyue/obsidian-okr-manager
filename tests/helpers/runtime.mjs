@@ -21,6 +21,7 @@ export { EditObjectiveModal } from './src/modals/EditObjectiveModal.ts';
 export { PostponeObjectiveModal } from './src/modals/PostponeObjectiveModal.ts';
 export { ReviewEditorModal } from './src/modals/ReviewEditorModal.ts';
 export { DashboardView } from './src/views/DashboardView.ts';
+export { detectLocale } from './src/i18n/index.ts';
 export { DEFAULT_SETTINGS } from './src/types.ts';
 export { createEmptyReviewSections } from './src/utils/review.ts';
 export * from 'obsidian';`,

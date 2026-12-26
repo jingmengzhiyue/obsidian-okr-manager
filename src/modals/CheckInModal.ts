@@ -6,6 +6,7 @@ import { getTodayLocalDate, parseLocalDate } from "../utils/date";
 import { getElementDocument, isActiveElement } from "../utils/document";
 import { isValidCheckInFields } from "../utils/validation";
 import { associateFields, setFieldError } from "../utils/form";
+import { ConfirmModal } from "./ConfirmModal";
 
 interface CheckInModalOptions {
 	prefillKrId?: string;
@@ -414,7 +415,31 @@ export class CheckInModal extends Modal {
 		contentEl.empty();
 	}
 
-	close(): void { if (!this.isSubmitting) super.close(); }
+	// Escape, clicking outside, and Cancel all end up here.
+	close(): void {
+		if (this.isSubmitting) return;
+		if (this.saved || !this.hasUnsavedInput()) {
+			super.close();
+			return;
+		}
+		new ConfirmModal(this.app, {
+			title: this.t("modals.discard.title"),
+			message: this.t("modals.discard.message"),
+			confirmText: this.t("actions.discard"),
+			onConfirm: () => super.close(),
+		}).open();
+	}
+
+	private hasUnsavedInput(): boolean {
+		const selected = this.findSelectedKR();
+		return (
+			this.note.length > 0 ||
+			this.blocker.length > 0 ||
+			(selected !== undefined &&
+				(this.current !== selected.current ||
+					this.progress !== selected.progress))
+		);
+	}
 
 	private async loadAllKeyResults(): Promise<KeyResult[]> {
 		const writablePeriods = await this.manager.getWritablePeriods();

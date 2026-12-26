@@ -5,10 +5,10 @@
 A local-first Obsidian plugin for planning weighted OKRs, monitoring execution health, recording check-ins, and running structured period reviews in Markdown.
 
 ![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D1.7.2-blueviolet)
-![Version](https://img.shields.io/badge/version-1.6.0-blue)
+![Version](https://img.shields.io/badge/version-1.6.1-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[中文文档](./README.zh-CN.md) · [Release notes](./docs/releases/1.6.0.md) · [Features](#features) · [Quick start](#quick-start) · [Health model](#progress-and-health-model) · [Review workflows](#structured-review-workflows) · [Storage](#markdown-storage-model)
+[中文文档](./README.zh-CN.md) · [Release notes](./docs/releases/1.6.1.md) · [Features](#features) · [Quick start](#quick-start) · [Health model](#progress-and-health-model) · [Review workflows](#structured-review-workflows) · [Storage](#markdown-storage-model)
 
 </div>
 
@@ -38,7 +38,7 @@ Version 1.4.0 replaces equal-only KR aggregation with relative weights, introduc
 | Lifecycle | Close, reopen, archive, read-only enforcement, and selective rollover |
 | Reuse | Save a period's Objectives and KRs as a Markdown template, then [apply it to an empty period](#6-reuse-a-period-as-a-template) |
 | Interface | Dashboard, Objective detail tables, drag-and-drop KR ordering, overdue reminders, and due-date postponement |
-| Language | English and Simplified Chinese interface |
+| Language | English and Simplified Chinese interface, following the Obsidian app language |
 | Privacy | Local-only Markdown storage with no network dependency or telemetry |
 
 ## Requirements

@@ -7,6 +7,7 @@ import type {
 	ReviewSections,
 } from "../types";
 import { getTodayLocalDate, parseLocalDate } from "../utils/date";
+import { ConfirmModal } from "./ConfirmModal";
 import { associateFields, setFieldError } from "../utils/form";
 import {
 	createEmptyReviewSections,
@@ -57,7 +58,27 @@ export class ReviewEditorModal extends Modal {
 		this.contentEl.empty();
 	}
 
-	close(): void { if (!this.isSubmitting) super.close(); }
+	// Escape, clicking outside, and Cancel all end up here.
+	close(): void {
+		if (this.isSubmitting) return;
+		if (this.saved || !this.hasUnsavedInput()) {
+			super.close();
+			return;
+		}
+		new ConfirmModal(this.app, {
+			title: this.t("modals.discard.title"),
+			message: this.t("modals.discard.message"),
+			confirmText: this.t("actions.discard"),
+			onConfirm: () => super.close(),
+		}).open();
+	}
+
+	private hasUnsavedInput(): boolean {
+		const original = this.review?.sections ?? createEmptyReviewSections();
+		return getReviewSectionKeys(this.type).some(
+			(key) => this.sections[key] !== original[key],
+		);
+	}
 
 	private render(): void {
 		this.contentEl.empty();

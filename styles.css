@@ -173,6 +173,7 @@
 
 /* ---------- Objective 卡片 ---------- */
 .okr-obj-card {
+  flex-shrink: 0; /* 目标较多时让列表滚动，而不是压扁卡片 */
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
   background: var(--background-secondary);
@@ -221,9 +222,10 @@
   justify-content: center;
   border-radius: 3px;
   transition: color 0.15s, transform 0.2s;
+  transform: rotate(90deg); /* 图标本身朝右，展开时朝下 */
 }
 .okr-collapse-btn:hover { color: var(--text-normal); }
-.okr-collapse-btn.okr-collapsed { transform: rotate(-90deg); }
+.okr-collapse-btn.okr-collapsed { transform: none; }
 
 .okr-obj-id {
   font-size: 10px;
@@ -1052,7 +1054,8 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 
-.okr-obj-card {
+/* 仅首次出现的卡片淡入，刷新时不重播 */
+.okr-obj-card.is-entering {
   animation: okr-fade-in 0.2s ease;
 }
 

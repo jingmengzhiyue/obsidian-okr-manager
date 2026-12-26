@@ -23,16 +23,21 @@ export class Element {
 		this.ownerDocument = { activeElement: null };
 		this.doc = this.ownerDocument;
 		this.classes = new Set();
+		this.styles = {};
+		this.style = { setProperty: (name, value) => { this.styles[name] = value; } };
+		this.scrollTop = 0;
 		const cls = typeof options === "string" ? options : options.cls ?? "";
 		cls.split(" ").filter(Boolean).forEach((name) => this.classes.add(name));
 		Object.assign(this, options.attr ?? {});
 	}
 	createEl(tag, options) { const child = new Element(tag, options); child.parentElement = this; child.ownerDocument = this.ownerDocument; child.doc = this.doc; this.children.push(child); return child; }
 	createDiv(options) { return this.createEl("div", options); }
+	createSvg(tag, options) { return this.createEl(tag, Array.isArray(options.cls) ? { ...options, cls: options.cls.join(" ") } : options); }
+	closest(selector) { return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null; }
 	createSpan(options) { return this.createEl("span", options); }
 	empty() { this.children = []; }
 	addClass(...names) { names.forEach((name) => this.classes.add(name)); }
-	removeClass(name) { this.classes.delete(name); }
+	removeClass(...names) { names.forEach((name) => this.classes.delete(name)); }
 	hasClass(name) { return this.classes.has(name); }
 	toggleClass(name, enabled) { if (enabled) this.classes.add(name); else this.classes.delete(name); }
 	setAttribute(name, value) { this[name] = value; }
@@ -71,3 +76,11 @@ export class ItemView {
 }
 export class Menu {}
 export function setIcon() {}
+// Tests change this to emulate the app language and versions before getLanguage.
+export const appEnvironment = { language: "en", momentLocale: "en", hasGetLanguage: true };
+export const moment = { locale: () => appEnvironment.momentLocale };
+export const requireApiVersion = () => appEnvironment.hasGetLanguage;
+export function getLanguage() {
+	if (!appEnvironment.hasGetLanguage) throw new TypeError("getLanguage is not a function");
+	return appEnvironment.language;
+}
