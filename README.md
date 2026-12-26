@@ -5,10 +5,10 @@
 A local-first Obsidian plugin for planning weighted OKRs, monitoring execution health, recording check-ins, and running structured period reviews in Markdown.
 
 ![Obsidian](https://img.shields.io/badge/Obsidian-%3E%3D1.7.2-blueviolet)
-![Version](https://img.shields.io/badge/version-1.5.0-blue)
+![Version](https://img.shields.io/badge/version-1.6.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-[中文文档](./README.zh-CN.md) · [Release notes](./docs/releases/1.5.0.md) · [Features](#features) · [Quick start](#quick-start) · [Health model](#progress-and-health-model) · [Review workflows](#structured-review-workflows) · [Storage](#markdown-storage-model)
+[中文文档](./README.zh-CN.md) · [Release notes](./docs/releases/1.6.0.md) · [Features](#features) · [Quick start](#quick-start) · [Health model](#progress-and-health-model) · [Review workflows](#structured-review-workflows) · [Storage](#markdown-storage-model)
 
 </div>
 
@@ -22,7 +22,7 @@ Vault OKR Manager keeps the complete OKR operating cycle inside an Obsidian vaul
 
 All durable data is stored as readable Markdown and YAML. The plugin uses no external database, cloud service, telemetry, or account, so the vault remains portable and suitable for Obsidian Sync, file backups, and Git-based workflows.
 
-Version 1.4.0 replaces equal-only KR aggregation with relative weights, introduces a schedule-aware health assessment that is intentionally separate from completion progress, and adds weekly review, mid-cycle review, and cycle retrospective workflows.
+Version 1.4.0 replaces equal-only KR aggregation with relative weights, introduces a schedule-aware health assessment that is intentionally separate from completion progress, and adds weekly review, mid-cycle review, and cycle retrospective workflows. Version 1.5.0 adds optional KR drafts when creating an Objective and safer form interactions. Version 1.6.0 makes period templates and first-time setup easier to reach from the dashboard.
 
 ## Features
 
@@ -36,7 +36,7 @@ Version 1.4.0 replaces equal-only KR aggregation with relative weights, introduc
 | Reviews | Repeatable weekly reviews, one mid-cycle review, and one retrospective per period |
 | Evidence | Immutable progress and health snapshot captured when each review is created |
 | Lifecycle | Close, reopen, archive, read-only enforcement, and selective rollover |
-| Reuse | Markdown-backed period templates that retain KR weights |
+| Reuse | Save a period's Objectives and KRs as a Markdown template, then [apply it to an empty period](#6-reuse-a-period-as-a-template) |
 | Interface | Dashboard, Objective detail tables, drag-and-drop KR ordering, overdue reminders, and due-date postponement |
 | Language | English and Simplified Chinese interface |
 | Privacy | Local-only Markdown storage with no network dependency or telemetry |
@@ -97,6 +97,15 @@ Open **Settings → Vault OKR Manager**.
 3. Save the Objective alone, or use **Add key result** to add one or more draft cards before saving. Drafts save together in the same Markdown file; cancelling discards them. You can still run **New key result** or add a KR from the Objective card later.
 4. Set a positive relative weight, including small values such as `0.05`. A value of `1` is the default.
 
+Periods use these formats:
+
+| Type | Format | Example |
+| --- | --- | --- |
+| Week | `YYYY-Www` | `2026-W20` |
+| Month | `YYYY-MM` | `2026-05` |
+| Quarter | `YYYY-Qn` | `2026-Q2` |
+| Year | `YYYY` | `2026` |
+
 Weights are relative, so `2, 1, 1` means 50%, 25%, and 25%. They do not need to total 100.
 
 Creating from the dashboard starts with its selected period. A deadline follows the period until you edit it, including clearing it; **Restore period default date** resumes automatic defaults. KR owner and deadline inherit from the parent until you edit those fields. No KR is required, and deadlines may lie outside the period.
@@ -116,6 +125,31 @@ Open the dashboard from the ribbon or run **Open dashboard**. Objective cards an
 ### 5. Run reviews and close the period
 
 Run **Period reviews** or choose **Period reviews** from the period menu. Create weekly reviews during execution, a mid-cycle review when priorities need formal adjustment, and a retrospective before closing. Closing without a retrospective remains possible, but requires explicit confirmation.
+
+### 6. Reuse a period as a template
+
+**Save a template**
+
+1. Open the dashboard and select the period you want to reuse.
+2. Open the **⋯** (Period actions) menu and choose **Save as template**. The option appears when the period has at least one Objective and is not archived.
+3. Enter a unique name, choose the Objectives and KRs to include, and save.
+
+**Apply a template**
+
+1. Open **⋯ → Period templates**. If the selected period is open and empty, or the dashboard shows no periods yet, you can use **Create from template** on the dashboard instead.
+2. Check the target period next to the template. The menu suggests the current calendar period; **Create from template** suggests the period you are viewing when its type matches the template.
+3. Choose **Apply template**. All Objectives and KRs in the template are created together.
+
+The target period must be open, contain no Objectives, and have the same type as the template, such as quarter to quarter. It does not need to exist yet: to start a new period, type it as the target in **Period templates**.
+
+| Copied from the template | Reset when applied |
+| --- | --- |
+| Objective and KR titles, descriptions, and owners | Status becomes active |
+| KR units, targets, weights, confidence, and order | Current values and progress become `0` |
+| | Created date becomes today; deadlines become the end of the target period |
+| | Check-ins and blockers start empty |
+
+Templates cannot currently be selected inside the **New objective** form or applied to a period that already has Objectives. To carry over unfinished work with its current progress, use rollover when closing a period instead.
 
 ## Progress and health model
 
@@ -155,7 +189,7 @@ Completed KRs score 100. Cancelled KRs are not applicable. Scores map to:
 | 60–79 | At risk |
 | 0–59 | Off track |
 
-Objective health is the weighted aggregation of eligible KR health scores, with Objective-level on-hold and overdue caps applied afterward. Health is a transparent operating signal, not a forecast or a substitute for review judgment.
+Objective health is the weighted aggregation of eligible KR health scores, with Objective-level on-hold and overdue caps applied afterward. A completed Objective scores 100; a cancelled Objective, or one without eligible KRs, is not applicable. Health is a transparent operating signal, not a forecast or a substitute for review judgment.
 
 ## Structured review workflows
 
@@ -183,11 +217,11 @@ Open → Closed → Archived
   └── Reopen     Unarchive → Closed
 ```
 
-- **Open** periods accept Objective, KR, check-in, review, template, and rollover-related writes.
-- **Closed** periods are read-only and can be reopened or archived.
+- **Open** periods accept Objective, KR, check-in, and review writes, and can receive an applied template or rolled-over work.
+- **Closed** periods are read-only and can be reopened or archived. They can still be saved as a template, which does not change the period.
 - **Archived** periods remain discoverable when **Show archived** is enabled and can be unarchived back to Closed.
-- Closing can selectively roll unfinished Objectives and KRs into the next compatible period.
-- Rollover retains KR weights and current progress, clears check-in history and active blocker state, and records the source Objective.
+- Closing can selectively roll unfinished Objectives and KRs into another open period of the same type. The next period is suggested by default.
+- Rollover retains KR weights and current progress, sets status to active, resets the created date to today and deadlines to the end of the target period, clears check-in history and active blocker state, and records the source Objective.
 
 ## Markdown storage model
 
@@ -260,6 +294,10 @@ No. Review creation captures evidence; review editing only changes narrative con
 ### Can I close a period without a retrospective?
 
 Yes, after a dedicated warning and explicit confirmation. This makes exceptions possible without making silent omission the default.
+
+### Why can't I apply a template?
+
+The target period must be open, have no Objectives, and match the template's period type. See [Reuse a period as a template](#6-reuse-a-period-as-a-template).
 
 ## Development
 

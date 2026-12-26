@@ -708,6 +708,13 @@ export class DashboardView extends ItemView {
 			text: `＋ ${this.t("actions.newObjective")}`,
 		});
 		button.addEventListener("click", () => this.openNewObjectiveModal());
+		const templateButton = empty.createEl("button", {
+			cls: "okr-empty-btn",
+			text: this.t("actions.createFromTemplate"),
+		});
+		templateButton.addEventListener("click", () =>
+			this.openPeriodTemplatesModal(this.currentPeriod),
+		);
 	}
 
 	private renderFooter(container: HTMLElement): void {
@@ -733,6 +740,20 @@ export class DashboardView extends ItemView {
 
 	private openNewObjectiveModal(): void {
 		new NewObjectiveModal(this.app, this.manager, undefined, this.currentPeriod || undefined).open();
+	}
+
+	private openPeriodTemplatesModal(initialPeriod?: string): void {
+		new PeriodTemplatesModal(
+			this.app,
+			this.manager,
+			(targetPeriod) => {
+				if (targetPeriod) {
+					this.currentPeriod = targetPeriod;
+				}
+				this.scheduleRender();
+			},
+			initialPeriod,
+		).open();
 	}
 
 	private renderOverdueReminder(container: HTMLElement): void {
@@ -953,12 +974,7 @@ export class DashboardView extends ItemView {
 		);
 		menu.addItem((item) =>
 			item.setTitle(this.t("actions.manageTemplates")).onClick(() => {
-				new PeriodTemplatesModal(this.app, this.manager, (targetPeriod) => {
-					if (targetPeriod) {
-						this.currentPeriod = targetPeriod;
-					}
-					this.scheduleRender();
-				}).open();
+				this.openPeriodTemplatesModal();
 			}),
 		);
 		menu.showAtMouseEvent(event);
@@ -980,7 +996,9 @@ export class DashboardView extends ItemView {
 	}
 
 	private isCurrentPeriodWritable(): boolean {
-		return this.currentPeriodInfo?.status === "open";
+		// With no period selected, nothing is closed or archived, so users must
+		// still be able to create the first Objective, which creates its period.
+		return !this.currentPeriod || this.currentPeriodInfo?.status === "open";
 	}
 
 	private getObjectiveStateKey(objective: Objective): string {

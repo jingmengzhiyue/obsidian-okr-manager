@@ -66,3 +66,8 @@ export class Modal {
 	close() { this.onClose(); }
 }
 export class Notice { static messages = []; constructor(message) { this.message = message; Notice.messages.push(message); } }
+export class ItemView {
+	constructor(leaf) { this.leaf = leaf; this.app = leaf.app; this.containerEl = new Element(); this.containerEl.createDiv(); this.contentEl = this.containerEl.createDiv(); }
+}
+export class Menu {}
+export function setIcon() {}

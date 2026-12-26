@@ -8,6 +8,7 @@ export class PeriodTemplatesModal extends Modal {
 		app: App,
 		private manager: OKRManager,
 		private onComplete?: (targetPeriod?: string) => void,
+		private initialPeriod?: string,
 	) {
 		super(app);
 	}
@@ -61,7 +62,14 @@ export class PeriodTemplatesModal extends Modal {
 			type: "text",
 			attr: { "aria-label": this.t("modals.templates.targetPeriod") },
 		});
-		target.value = this.manager.getParser().getCurrentPeriod(template.periodType);
+		// A template only fits periods of its own type, so other types keep the
+		// calendar default instead of a period that would always be rejected.
+		const parser = this.manager.getParser();
+		target.value =
+			this.initialPeriod &&
+			parser.inferPeriodType(this.initialPeriod) === template.periodType
+				? this.initialPeriod
+				: parser.getCurrentPeriod(template.periodType);
 		const apply = controls.createEl("button", {
 			cls: "okr-btn-confirm",
 			text: this.t("actions.applyTemplate"),
